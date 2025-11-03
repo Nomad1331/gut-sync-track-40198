@@ -143,30 +143,16 @@ export const getStats = async (): Promise<UserStats> => {
 
 export const getLeaderboard = async (): Promise<LeaderboardEntry[]> => {
   const { data, error } = await (supabase as any)
-    .from('profiles')
-    .select(`
-      username,
-      id,
-      logs (count)
-    `);
+    .rpc('get_leaderboard');
   
   if (error) {
     console.error('Error fetching leaderboard:', error);
     return [];
   }
   
-  const leaderboard = (data || [])
-    .map((profile: any) => ({
-      username: profile.username,
-      count: profile.logs[0]?.count || 0,
-      rank: 0
-    }))
-    .filter(entry => entry.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .map((entry, index) => ({
-      ...entry,
-      rank: index + 1
-    }));
-  
-  return leaderboard;
+  return (data || []).map((entry: any) => ({
+    username: entry.username,
+    count: entry.log_count,
+    rank: entry.rank
+  }));
 };
