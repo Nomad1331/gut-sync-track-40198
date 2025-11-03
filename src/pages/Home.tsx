@@ -7,7 +7,8 @@ import { SettingsButton } from "@/components/SettingsButton";
 import { StatCard } from "@/components/StatCard";
 import { BottomNav } from "@/components/BottomNav";
 import { PlusCircle, Clock, TrendingUp, Calendar, Flame } from "lucide-react";
-import { getLogs, getStats, getUsername } from "@/lib/storage";
+import { getLogs, getStats } from "@/lib/storage";
+import { supabase } from "@/integrations/supabase/client";
 import { PoopLog, UserStats } from "@/types/poop";
 
 const Home = () => {
@@ -16,22 +17,25 @@ const Home = () => {
   const [recentLogs, setRecentLogs] = useState<PoopLog[]>([]);
   const [stats, setStats] = useState<UserStats | null>(null);
 
-  const loadData = () => {
-    const logs = getLogs();
+  const loadData = async () => {
+    const logs = await getLogs();
     setRecentLogs(logs.slice(0, 5));
-    setStats(getStats());
+    setStats(await getStats());
   };
 
   useEffect(() => {
-    // Check if username exists, if not show username modal
-    const username = getUsername();
-    const hasSeenWelcome = localStorage.getItem("flushhub_welcome_seen");
+    const checkAuth = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      const hasSeenWelcome = localStorage.getItem("flushhub_welcome_seen");
+      
+      if (!hasSeenWelcome && user) {
+        setUsernameModalOpen(true);
+      }
+      
+      loadData();
+    };
     
-    if (!hasSeenWelcome) {
-      setUsernameModalOpen(true);
-    }
-    
-    loadData();
+    checkAuth();
   }, []);
 
   const formatDate = (timestamp: number) => {

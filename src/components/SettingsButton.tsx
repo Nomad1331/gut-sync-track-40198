@@ -21,12 +21,13 @@ export const SettingsButton = () => {
   const [inputValue, setInputValue] = useState("");
   const { signOut, user } = useAuth();
 
-  const handleOpen = () => {
-    setInputValue(getUsername());
+  const handleOpen = async () => {
+    const username = await getUsername();
+    setInputValue(username);
     setOpen(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const trimmed = inputValue.trim();
     if (!trimmed) {
       toast.error("Username cannot be empty");
@@ -43,7 +44,7 @@ export const SettingsButton = () => {
       return;
     }
 
-    setUsername(trimmed);
+    await setUsername(trimmed);
     toast.success("Username updated! 🌊");
     setOpen(false);
     window.location.reload();

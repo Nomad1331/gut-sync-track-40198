@@ -55,13 +55,13 @@ export const LogModal = ({ open, onOpenChange, onLogAdded }: LogModalProps) => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (duration === 0) {
       toast.error("Please record a duration");
       return;
     }
 
-    addLog({
+    const result = await addLog({
       timestamp: Date.now(),
       duration,
       bristolType,
@@ -71,10 +71,14 @@ export const LogModal = ({ open, onOpenChange, onLogAdded }: LogModalProps) => {
       notes: notes.trim() || undefined,
     });
 
-    toast.success("Log added successfully! 👑");
-    resetForm();
-    onLogAdded();
-    onOpenChange(false);
+    if (result) {
+      toast.success("Log added successfully! 👑");
+      resetForm();
+      onLogAdded();
+      onOpenChange(false);
+    } else {
+      toast.error("Failed to save log. Please try again.");
+    }
   };
 
   const resetForm = () => {

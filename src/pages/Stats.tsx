@@ -11,16 +11,20 @@ const Stats = () => {
   const [bristolDistribution, setBristolDistribution] = useState<Record<number, number>>({});
 
   useEffect(() => {
-    const currentStats = getStats();
-    setStats(currentStats);
+    const loadData = async () => {
+      const currentStats = await getStats();
+      setStats(currentStats);
 
-    // Calculate bristol distribution
-    const logs = getLogs();
-    const distribution: Record<number, number> = {};
-    logs.forEach(log => {
-      distribution[log.bristolType] = (distribution[log.bristolType] || 0) + 1;
-    });
-    setBristolDistribution(distribution);
+      // Calculate bristol distribution
+      const logs = await getLogs();
+      const distribution: Record<number, number> = {};
+      logs.forEach(log => {
+        distribution[log.bristolType] = (distribution[log.bristolType] || 0) + 1;
+      });
+      setBristolDistribution(distribution);
+    };
+    
+    loadData();
   }, []);
 
   if (!stats) {

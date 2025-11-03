@@ -10,8 +10,14 @@ const Leaderboard = () => {
   const [currentUser, setCurrentUser] = useState<string>("");
 
   useEffect(() => {
-    setEntries(getLeaderboard());
-    setCurrentUser(getUsername());
+    const loadLeaderboard = async () => {
+      const leaderboardData = await getLeaderboard();
+      setEntries(leaderboardData);
+      const username = await getUsername();
+      setCurrentUser(username);
+    };
+    
+    loadLeaderboard();
   }, []);
 
   const getRankIcon = (rank: number) => {

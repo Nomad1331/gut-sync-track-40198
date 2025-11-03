@@ -15,7 +15,7 @@ interface UsernameModalProps {
 export const UsernameModal = ({ open, onComplete }: UsernameModalProps) => {
   const [inputValue, setInputValue] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     const trimmed = inputValue.trim();
@@ -34,7 +34,7 @@ export const UsernameModal = ({ open, onComplete }: UsernameModalProps) => {
       return;
     }
 
-    setUsername(trimmed);
+    await setUsername(trimmed);
     toast.success(`Welcome to FlushHub, ${trimmed}! 🌊`);
     onComplete(trimmed);
   };

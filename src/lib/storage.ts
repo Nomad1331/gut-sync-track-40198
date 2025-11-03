@@ -1,47 +1,99 @@
 import { PoopLog, UserStats, LeaderboardEntry } from "@/types/poop";
+import { supabase } from "@/integrations/supabase/client";
 
-const STORAGE_KEY = "poop_logs";
-const USERNAME_KEY = "poop_username";
+// Type helpers for database operations
+type DbClient = typeof supabase;
 
-export const getUsername = (): string => {
-  const stored = localStorage.getItem(USERNAME_KEY);
-  if (stored) return stored;
+export const getUsername = async (): Promise<string> => {
+  const { data: { user } } = await supabase.auth.getUser();
   
-  // Generate a random username
-  const adjectives = ["Royal", "Swift", "Mighty", "Golden", "Noble"];
-  const nouns = ["Throne", "King", "Queen", "Champion", "Master"];
-  const username = `${adjectives[Math.floor(Math.random() * adjectives.length)]}${nouns[Math.floor(Math.random() * nouns.length)]}${Math.floor(Math.random() * 1000)}`;
+  if (!user) return "Guest";
   
-  localStorage.setItem(USERNAME_KEY, username);
-  return username;
+  const { data: profile } = await (supabase as any)
+    .from('profiles')
+    .select('username')
+    .eq('id', user.id)
+    .maybeSingle();
+  
+  return profile?.username ?? "User";
 };
 
-export const setUsername = (username: string): void => {
-  localStorage.setItem(USERNAME_KEY, username);
+export const setUsername = async (username: string): Promise<void> => {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+  
+  await (supabase as any)
+    .from('profiles')
+    .update({ username })
+    .eq('id', user.id);
 };
 
-export const getLogs = (): PoopLog[] => {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  return stored ? JSON.parse(stored) : [];
+export const getLogs = async (): Promise<PoopLog[]> => {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+  
+  const { data, error } = await (supabase as any)
+    .from('logs')
+    .select('*')
+    .eq('user_id', user.id)
+    .order('timestamp', { ascending: false });
+  
+  if (error) {
+    console.error('Error fetching logs:', error);
+    return [];
+  }
+  
+  return (data || []).map((log: any) => ({
+    id: log.id,
+    timestamp: log.timestamp,
+    bristolType: log.bristol_type,
+    duration: log.duration,
+    satisfaction: log.satisfaction,
+    urgency: log.urgency,
+    location: log.location,
+    notes: log.notes,
+  }));
 };
 
-export const saveLogs = (logs: PoopLog[]): void => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
-};
-
-export const addLog = (log: Omit<PoopLog, "id">): PoopLog => {
-  const logs = getLogs();
-  const newLog = {
-    ...log,
-    id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+export const addLog = async (log: Omit<PoopLog, "id">): Promise<PoopLog | null> => {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  
+  const { data, error } = await (supabase as any)
+    .from('logs')
+    .insert({
+      user_id: user.id,
+      timestamp: log.timestamp,
+      bristol_type: log.bristolType,
+      duration: log.duration,
+      satisfaction: log.satisfaction,
+      urgency: log.urgency,
+      location: log.location,
+      notes: log.notes,
+    })
+    .select()
+    .single();
+  
+  if (error || !data) {
+    console.error('Error adding log:', error);
+    return null;
+  }
+  
+  const logData = data as any;
+  return {
+    id: logData.id,
+    timestamp: logData.timestamp,
+    bristolType: logData.bristol_type,
+    duration: logData.duration,
+    satisfaction: logData.satisfaction,
+    urgency: logData.urgency,
+    location: logData.location,
+    notes: logData.notes,
   };
-  logs.unshift(newLog);
-  saveLogs(logs);
-  return newLog;
 };
 
-export const getStats = (): UserStats => {
-  const logs = getLogs();
+export const getStats = async (): Promise<UserStats> => {
+  const logs = await getLogs();
   const now = Date.now();
   const todayStart = new Date().setHours(0, 0, 0, 0);
   const weekStart = now - 7 * 24 * 60 * 60 * 1000;
@@ -89,16 +141,32 @@ export const getStats = (): UserStats => {
   };
 };
 
-export const getLeaderboard = (): LeaderboardEntry[] => {
-  // Only show real user data
-  const currentUser = getUsername();
-  const userStats = getStats();
+export const getLeaderboard = async (): Promise<LeaderboardEntry[]> => {
+  const { data, error } = await (supabase as any)
+    .from('profiles')
+    .select(`
+      username,
+      id,
+      logs (count)
+    `);
   
-  if (userStats.totalLogs === 0) {
+  if (error) {
+    console.error('Error fetching leaderboard:', error);
     return [];
   }
   
-  return [
-    { username: currentUser, count: userStats.totalLogs, rank: 1 }
-  ];
+  const leaderboard = (data || [])
+    .map((profile: any) => ({
+      username: profile.username,
+      count: profile.logs[0]?.count || 0,
+      rank: 0
+    }))
+    .filter(entry => entry.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .map((entry, index) => ({
+      ...entry,
+      rank: index + 1
+    }));
+  
+  return leaderboard;
 };
